@@ -111,7 +111,7 @@ properties / ratings / locations"), mine the site's API, not its HTML:
    execute_code pulls ~400 detail endpoints in ~2 min (fits the 5-min kernel
    limit). Write raw JSON to /tmp as you go so a timeout doesn't lose it.
 5. **Deliverable shape Greg wants:** single-file HTML dossier saved under
-   `~/johnny-dashboard/` — one accent colour, short factual bullets, big
+   `~/Projects/johnny-dashboard/` — one accent colour, short factual bullets, big
    inventories as collapsible `<details>` tables grouped by location,
    company claims labelled with the as-of date, fabricated values excluded
    with the reason stated, and a Sources section with links.

@@ -92,7 +92,7 @@ Native audio-in/audio-out (single model, no STT/LLM/TTS cascade) — preferred f
 - **Serving:** Caddy `:8769` = `file_server` (root `/opt/gemini-voice`, `Cache-Control no-store` so page edits reach the browser) + `reverse_proxy /ws → 127.0.0.1:8770`. Tunnel ingress `voice.move78.work → localhost:8769`; DNS via `cloudflared tunnel route dns <tunnel-uuid> voice.move78.work`. Relay binds 127.0.0.1 → no ufw change.
 - **Model:** `models/gemini-2.5-flash-native-audio-latest` (GA); `gemini-3.8-live` / `gemini-4-live` also on Greg's key. Swap via `GEMINI_LIVE_MODEL` in `.env`; voice via `GEMINI_VOICE_NAME` (e.g. `Puck`).
 - **Client audio non-negotiables** (full protocol + rules: `references/gemini-live-protocol.md`): downsample mic to 16 kHz PCM16 in JS — `AudioContext` sampleRate override is ignored by iOS Safari; model output is 24 kHz — resample to the playback context rate or speech is chipmunk/slow; never route mic back to speakers (zero-gain node) — the model hears itself. Server-side VAD + barge-in: client streams mic continuously, no client VAD.
-- **Files:** known-good relay `templates/gemini-live-relay.py` (deployed `/opt/gemini-voice/relay.py`); working orb page `/opt/gemini-voice/index.html` (local staging `~/gemini-voice/`).
+- **Files:** known-good relay `templates/gemini-live-relay.py` (deployed `/opt/gemini-voice/relay.py`); working orb page `/opt/gemini-voice/index.html` (local staging `~/Projects/gemini-voice/`).
 
 ## Common Patterns
 
@@ -139,7 +139,7 @@ Browser-native speech-to-speech demo replacing the STT→LLM→TTS cascade. Depl
 
 - **Page:** `index.html` (single file, orb UI) served by Caddy `:8769` (`basicauth` greg + `file_server` + `handle /ws { reverse_proxy 127.0.0.1:8770 }`), public via Cloudflare tunnel `voice.move78.work`. Basic auth works for the WS too with NO page changes: browsers send cached same-origin HTTP basic-auth credentials on WebSocket upgrades — hash via `caddy hash-password --plaintext '…'`, verify WS with `additional_headers={"Authorization": "Basic …"}`.
 - **Relay:** `/opt/gemini-voice/relay.py`, systemd `gemini-voice`, binds 127.0.0.1:8770, forwards browser WS ↔ Google `BidiGenerateContent`; API key in `/opt/gemini-voice/.env` (chmod 600)
-- Local staging copies: `~/gemini-voice/` (Mac), scratch venv in profile cache
+- Local staging copies: `~/Projects/gemini-voice/` (Mac), scratch venv in profile cache
 
 ### Live API protocol facts (learned the hard way)
 
