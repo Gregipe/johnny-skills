@@ -133,3 +133,6 @@ Using `\'` to escape quotes inside onclick attributes in innerHTML strings fails
 When using data attributes in HTML and closest() in the click handler, the attribute names must be character-for-character identical. A mismatch (e.g., HTML uses data-lid but click handler queries closest([data-idx])) silently returns null on every click — the dropdown opens, items render, but nothing happens. No console errors.
 Prevention: After writing event delegation code, grep for both the HTML attribute name AND the closest() selector to confirm they match.
 ```
+
+### 9. Inline grid templates defeat responsive media queries
+When JS renders a grid and sets `el.style.gridTemplateColumns = 'repeat(N, 1fr)'` inline, that inline style overrides every media-query rule for the element — the 2-col/1-col breakpoints silently stop applying. Prefer `grid-template-columns: repeat(auto-fit, minmax(200px, 1fr))` in CSS (auto-fit also handles 3-vs-4-item variants), or toggle classes instead of inline styles.

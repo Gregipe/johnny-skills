@@ -1,12 +1,12 @@
 ---
 name: johnny-mcp-onboarding
-description: "Use when onboarding MCP servers (Zomato, Razorpay)."
+description: "Use when onboarding MCP servers (Zomato, Razorpay, Kite)."
 version: 1.0.0
 author: Johnny
 license: MIT
 metadata:
   hermes:
-    tags: [mcp, integrations, zomato, oauth, johnny]
+    tags: [mcp, integrations, zomato, kite, oauth, johnny]
     category: mcp
 ---
 
@@ -36,6 +36,47 @@ items, address, payment method) with Greg BEFORE checkout_cart. Never place an o
 hasn't explicitly approved. create_cart's own tool description demands asking the payment
 method — comply.
 
+## Zerodha Kite (official MCP)
+
+- Official server: `zerodha/kite-mcp-server`; hosted endpoint `https://mcp.kite.trade/mcp`
+(remote HTTP). Auth is MCP-spec OAuth at the transport: the README's "no API keys required"
+means no Kite API keys, NOT no MCP auth. Add with `--auth oauth` (or answer "y" to the
+interactive 'Does this server require authentication?' prompt) — a plain add gets HTTP 401
+on both Streamable HTTP and SSE. Tools: login, get_profile,
+get_margins, get_holdings, get_positions, get_mf_holdings,
+get_quotes/get_ltp/get_ohlc/get_historical_data/search_instruments,
+get_orders/get_trades/get_order_history, GTT management, place/modify/cancel_order.
+- The HOSTED version excludes the destructive trading tools (place/modify/cancel_order) for
+security — read-only portfolio + MF holdings out of the box, which fits the standing
+no-orders-without-approval rule. Trading ops need self-hosting (Go binary, env
+KITE_API_KEY/KITE_API_SECRET; `EXCLUDED_TOOLS=place_order,modify_order,cancel_order`
+builds a read-only instance).
+- Kite Connect tiers (2026): Personal free — orders, GTT, holdings, positions, funds,
+margins, but NO market data. Connect ₹500/mo per API key adds live quotes/WebSocket +
+historical candles (waived next month when brokerage ≥ ₹2,000). Order placement requires
+the caller's static IP whitelisted in the Kite Connect console; read-only calls don't.
+The VPS has a static IP, Greg's home Mac may not. Kite access tokens expire daily — a
+fresh login every trading day.
+- Mutual funds (Coin): MF holdings and MF orders are readable via the BSE STARMF APIs; MF
+buy/redemption endpoints exist, but SIP/SWP instruction setup may still require the Coin UI
+(payment mandates) — verify before promising API-driven SIP/SWP.
+- SAFETY RULE: orders are real money. Default to read-only; confirm every order with Greg
+BEFORE placing (same bar as Zomato).
+
+## Read-only calls when the tools are parked in-session
+
+Symptom: `hermes mcp test kite` connects and discovers 8 tools, but agent sessions (CLI, one-shot
+`hermes -z`) show zero kite tools (tool_search finds none) and agent.log says the server is parked
+after 401s. Restarting the long-lived process re-registers; until then, call the MCP endpoint
+directly over HTTP with the cached token: read `mcp-tokens/kite.json` (access_token, expires_at;
+valid ~7 days, NO refresh_token stored — a dead token means re-login), then POST
+`https://mcp.kite.trade/mcp` with Bearer + `MCP-Protocol-Version: 2025-06-18`:
+`initialize` → read `Mcp-Session-Id` header → `notifications/initialized` (returns EMPTY body,
+parse guard it) → `tools/call` with the session id. Responses may be SSE (`data:` lines) or plain
+JSON. Worked script (Dec 2026): `~/profiles/johnny/cache/scratch/kite_readonly.py`.
+Tool args: `portfolio` takes mode=profile|holdings; `mutual_funds` REQUIRES mode=holdings (empty
+args → "Invalid mode. Must be one of: holdings"). Hosted kite MCP exposes no orders tool — read-only.
+
 ## Pitfalls (cost us two OAuth rounds)
 
 - Default oauth timeout is 30s — phone-OTP logins take 60-120s and the callback races it.
@@ -43,6 +84,9 @@ BEFORE running the flow, set: `hermes config set mcp_servers.<name>.oauth.timeou
 `hermes config set mcp_servers.<name>.connect_timeout 180`. On a chat platform the paste-back
 round trip (Greg opens the URL, logs in, copies the redirect, sends it back) routinely exceeds
 300s — at 300 the waiting login dies with 'OAuth callback timed out' and everything must restart.
+- Pre-setting `mcp_servers.<name>.oauth.timeout` / `.connect_timeout` (the step above) creates
+the config entry, so the subsequent `hermes mcp add` opens with "Server '<name>' already
+exists. Overwrite?" — answer y; the add overwrites with the full URL/auth config.
 - If the add-time connect fails, the server saves DISABLED. Re-enable with
 `hermes config set mcp_servers.<name>.enabled true`, then `hermes mcp login <name> --flow browser`.
 - `hermes mcp add` is interactive (two prompts: 'continue without auth' + 'save anyway').
@@ -70,7 +114,8 @@ his browser session persists, so re-approval is usually one tap and no new OTP.
 
 ## Indian MCP landscape (researched Oct 2026, all verified with source URLs)
 
-Official: Razorpay, Cashfree, Pine Labs, Juspay, Paytm, PhonePe (docs), Setu, Zerodha Kite,
+Official: Razorpay, Cashfree, Pine Labs, Juspay, Paytm, PhonePe (docs), Setu, Zerodha Kite
+(hosted MCP at mcp.kite.trade/mcp — see Kite section),
 Groww, Upstox, Dhan, 5paisa, HDFC SKY, NSE (nseindia.com/nse-mcp, free data), Fi Money,
 Perfios Kscan, PolicyBazaar, Zoho (CRM/Books/Creator/Cliq/Analytics/Payments), Freshworks,
 Chargebee, MoEngage, CleverTap, Darwinbox, BrowserStack (mcp.browserstack.com), LambdaTest/TestMu,
@@ -80,6 +125,32 @@ Yellow.ai (docs only), Swiggy, Zomato, Shiprocket (shipping), GoKwik KwikCheckou
 Community only: Blinkit, Zepto, BigBasket, Flipkart, Myntra, Dukaan, Gupshup, Kissflow,
 Kaleyra, Angel One, ICICI Direct, India Stack (github.com/rehan1020/mcp-india-stack).
 None found: CRED, BharatPe, Jupiter, Niyo, Nium, Lendingkart, IRCTC, DigiLocker, ISRO.
+
+## Zerodha Kite (added Dec 2026)
+
+- Endpoint: `https://mcp.kite.trade/mcp` (OFFICIAL — github.com/zerodha/kite-mcp-server, hosted).
+  Auth is MCP-spec OAuth at the TRANSPORT level (unauthenticated POST → 401), so add with
+  `--auth oauth`; the server's own `login` tool is for self-hosted Kite Connect keys, not this.
+- Add: `hermes mcp add kite --url https://mcp.kite.trade/mcp --auth oauth --connect-timeout 180`.
+  FIRST set `mcp_servers.kite.oauth.timeout 900` (Kite login = credentials + TOTP, slow).
+  Interactive prompts in order: overwrite? (appears if you pre-set config keys) → y; auth already
+  configured; enable tools → y. The browser opens automatically on the Mac and the flow completes
+  via the localhost callback — no paste-back needed locally.
+- 8 tools: alerts, gtt, help, market, mutual_funds (Coin MF holdings/orders — BSE STARMF),
+  orders (place/modify/cancel), portfolio (profile/holdings/positions/margins), session.
+- SAFETY RULE: orders and MF redemptions are real money. Read-only by default; every order or
+  redemption needs Greg's explicit confirmation (same as Zomato).
+- Tokens are server-issued OAuth 2.0, auto-refreshed by the MCP client — unlike raw Kite Connect
+  access tokens there is no daily re-login.
+- Pitfalls: (1) after the enable-tools answer the pty can stall silent for minutes while the save
+  completes — press Enter (empty submit) to unblock, then verify `hermes mcp test kite`; (2) a
+  read-only `hermes -z` E2E probe can exceed 300s (agent loop, not auth) — run it background with
+  notify_on_complete=true; (3) open TUI sessions need /reload-mcp (or a new session) to see tools;
+  (4) the orders tool exposes ONLY today's book — history mode needs an order_id, so multi-year
+  trade history must come from Zerodha Console → Reports → Tax P&L CSV exports, not the API;
+  (5) holdings `realised_quantity`==quantity and `authorised_date`=today on every row is a mapper
+  artifact of the hosted server, NOT sell activity — verify against the orders tool before
+  concluding sales happened (Dec 2026: flagged as full liquidation, was a false alarm).
 
 ## Pitfall: GLM-5.3 delegation balance
 
