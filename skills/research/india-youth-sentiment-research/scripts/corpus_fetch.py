@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch a subreddit's posts for a date window from arctic-shift (or probe pullpush).
 Usage: python3 corpus_fetch.py SUBREDDIT YYYY-MM-DD YYYY-MM-DD OUT.json [cap]
-Saves posts as [{id,title,selftext,created_utc}]. Paginates desc within window.
+Saves posts as [{id,subreddit,title,selftext,created_utc}]. Paginates desc within window.
 Note: cache/scratch is pruned after ~24h idle — re-fetch when re-running analyses.
 """
 import requests, json, sys, time, datetime
@@ -50,7 +50,7 @@ if __name__ == "__main__":
     sub, a_iso, b_iso, out = sys.argv[1:5]
     cap = int(sys.argv[5]) if len(sys.argv) > 5 else 1000
     ps = fetch_arctic(sub, a_iso, b_iso, cap)
-    clean = [{"id": x.get("id"), "title": x.get("title") or "",
+    clean = [{"id": x.get("id"), "subreddit": sub, "title": x.get("title") or "",
               "selftext": (x.get("selftext") or "")[:600], "created_utc": x.get("created_utc")} for x in ps]
     json.dump(clean, open(out, "w"))
     if clean:
@@ -65,3 +65,4 @@ if __name__ == "__main__":
 # - Dense subs (developersIndia ~200+/day): cap-1000 desc covers only the LAST FEW DAYS of any window. For older windows, locate threads via web_search (site:reddit.com/r/<sub> <keywords>) then fetch their comments with fetch_comments().
 # - Every fetch: report the corpus's actual covered date range; density differences are findings.
 # - 2025 corpora: check avg selftext length before trusting cross-year % dips.
+# - Keep 'subreddit' in saved records: final mixed-sub corpora need sub membership for within-sub anchors and mix checks.

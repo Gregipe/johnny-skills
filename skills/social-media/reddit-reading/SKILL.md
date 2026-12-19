@@ -103,6 +103,30 @@ ask them to register the app credentials (Prerequisites) rather than grinding th
 throttle. Tell them plainly: it is a free app registration, not logging Hermes into their
 account. Never ask for a Reddit password or browser cookies.
 
+## Historical / archived Reddit (any past window)
+
+For posts or comments from months/years ago (e.g. "late 2022 vs late 2024"), use the
+**arctic-shift** public archive — Reddit's own search cannot do historical windows and
+OAuth search is capped shallow:
+
+```bash
+curl -s "https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=india&after=2022-10-01&before=2022-12-31&limit=100"
+curl -s "https://arctic-shift.photon-reddit.com/api/comments/search?link_id=abc123&limit=100"
+```
+
+Working recipe for multi-window research (validated Dec 2026, 74k posts across 16 subs):
+- Page with `after`/`before` as `YYYY-MM-DD` (or unix) plus `limit=100`; walk dates,
+  don't rely on one big pull — old windows are served patchily.
+- **Probe coverage first** per subreddit/year before trusting any absence: some subs
+  have no 2022 archive at all (e.g. r/Fitness_India, r/onexindia), others start
+  mid-window. Treat only a completed paginated walk as evidence of sparse coverage.
+- Day-stratified sampling (every Nth day of the window, cap per day, dedupe by id)
+  beats sequential walking for representativeness and stays polite.
+- Comments endpoint is separate: `link_id=<postid>` (with t3_ prefix accepted).
+- 5xx bursts happen; retry with backoff. No auth needed.
+- Fields differ from Reddit's API (`selftext`, `score`, `num_comments`, `subreddit`);
+  normalize on save (arctic omits subreddit on some responses — attach it at load time).
+
 ## Pitfalls
 
 - `www.reddit.com/…/.json`, `api.reddit.com` and `old.reddit.com` return 403 or an

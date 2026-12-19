@@ -72,6 +72,10 @@ sourced from **production** ARA — see `references/daily-whatsapp-brief.md` for
 recipe (prod SSH access, DB table queries, the overdue filter, sidecar `/send` + msgId
 verification).
 
+## Debugging — git status first
+
+Before diagnosing any ARA server misbehavior, run `git status` in the ARA repo on the server — uncommitted `server.py` changes are the #1 failure mode: voice endpoints get removed from the working tree, so the running service diverges from the committed code. Confirm the deployed code matches the repo before blaming the service.
+
 ## Related Skills
 
 - `ara-production-deploy` — The actual deploy script

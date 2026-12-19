@@ -36,6 +36,10 @@ python3 scripts/recover_page.py "https://example.com/blocked-article" --json
 
 The script tries each route in order, validates every body (see "Fake
 successes" below), and prints the first genuine hit with its provenance.
+Its default output is metadata only — the recovered body is neither printed
+nor saved. Add `--out file.html` to write the body to disk so you can parse
+it locally (html-strip regex); without `--out` the content is lost and you
+would re-fetch for nothing.
 
 ## Provenance discipline (non-negotiable)
 
@@ -116,6 +120,18 @@ Blocked page, `https://www.reddit.com/r/<sub>/hot.rss?limit=100` returns a
 live Atom feed without auth (hot works; new/top may return 0 bytes). Thread
 comment text can often be surfaced via web_search `site:` queries with exact
 title fragments. Full forum-mining pipeline: see the community-research skill.
+
+### 5. When every route fails: snippet-mining
+
+Some walls defeat every ladder rung — Casemine judgment pages, for example,
+403 direct fetch, browser, Jina and proxy relays, and Wayback holds no
+snapshot. When you need the document's CONTENT rather than a copy, run
+repeated targeted phrase searches: each web_search with a different
+distinctive quoted phrase (party names, amounts, dates, "ORDER") returns a
+different snippet chunk of the same document. Assemble the operative parts
+from several queries, state the forum and date it covers, and hand the user
+the direct link for human reading. Never present snippet fragments as the
+full text.
 
 ## Fake successes — routes that LIE
 

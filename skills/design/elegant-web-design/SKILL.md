@@ -26,7 +26,7 @@ The agent makes ALL design decisions itself — never ask the user to choose fon
 
 ## Prerequisites
 
-None — pure HTML/CSS guidance. Works with vanilla CSS or Tailwind (section 25). Use `browser_navigate` + `browser_console` for geometry measurement, and a headless-Chromium harness (Playwright/Puppeteer) for multi-viewport measurement when available.
+None — pure HTML/CSS guidance. Works with vanilla CSS or Tailwind (section 25). For geometry measurement and the QA gate, drive the available browser harness (CDP) — the working recipe is in the Browser QA section below.
 
 ## How to Run
 
@@ -206,6 +206,17 @@ Working complete code — no TODOs, real copy, no explaining basic CSS instead o
 7. **Motion by reflex** — every animation must support hierarchy; always ship prefers-reduced-motion.
 8. **Breakpoint stacking too late** — don't keep 3 columns at 700px; stack below ~860px.
 9. **Missing focus states** — sliders, tabs, custom inputs need visible focus rings; elegance cannot cost usability.
+10. **`white-space:nowrap` on hero phrases overflows phones** — a ~25-char nowrap phrase at hero size (~34px minimum) exceeds a 360px viewport and breaks the zero-overflow gate. Either skip nowrap for emphasized phrases or override it at small widths (`@media (max-width:480px){.em{white-space:normal}}`).
+11. **A chart legend is a promise** — every series the legend or section deck names must be drawn on every applicable data point. A "green vs gray" paired comparison with the gray series rendered on only 4 of 17 rows fails review; draw both series on every row or rename the legend to match what is actually plotted.
+12. **Grid/flex items don't shrink below content in some browsers** — a `.tablewrap{overflow-x:auto}` sitting inside a grid column can still blow out to its table's `min-width` and overflow the whole page (the automatic min-size reset isn't reliable across engines). Always add `min-width:0;max-width:100%` to grid children (`.grid>*`) and to any wrapper holding a min-width table; long nowrap chips inside cards also force min-content width — override `white-space:normal` on them at ≤640px. Re-verify `scrollWidth === clientWidth` at 390 and 360 after the fix: the remaining overflow is usually a *different* element that only appears once the first offender is fixed.
+
+## Browser QA recipe (run it — screenshots that skip lower sections hide real bugs)
+
+1. **Overflow gate first:** set the viewport per breakpoint (1440 / 390 / 360) via CDP `Emulation.setDeviceMetricsOverride`, then compare `document.documentElement.scrollWidth === clientWidth`. Any overflow at 360px is a fail.
+2. **Find the culprit fast:** iterate `document.querySelectorAll('body *')`, flag elements whose `getBoundingClientRect().right` exceeds the viewport — usually one element (a nowrap span, a min-width table). Children of an `overflow-x:auto` wrapper report wide without causing page scroll; the offender is the one whose right edge equals the page scrollWidth.
+3. **Full-page screenshot:** the harness helper's `capture_screenshot()` grabs only the viewport. Use CDP `Page.captureScreenshot` with `captureBeyondViewport=true` and an explicit `clip` of `{x:0,y:0,width:w,height:scrollHeight,scale:1}`, then base64-decode to a file.
+4. **Review section by section:** vision models cannot read a ~7,000px-tall capture. Measure section offsets (`getBoundingClientRect().top + window.scrollY` per section), then pass region crops to the vision tool — one crop per section, never one image per page. The region is `[x1, y1, x2, y2]` in ABSOLUTE image pixels: y2 is the bottom-edge coordinate, NOT a crop height — passing `[0, y1, w, height]` clamps to zero area and errors; compute y2 = y1 + crop_height yourself before each call.
+5. **Re-verify after every fix round:** re-check scrollWidth at all widths before declaring done; a fix for one breakpoint (e.g. removing nowrap) often moves the overflow elsewhere.
 
 ## Verification (quality gate — page is NOT done until all pass)
 

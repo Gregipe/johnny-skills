@@ -87,3 +87,32 @@ Use on comment bodies fetched via arctic-shift's comments API to answer "what so
 - PF / savings withdrawal: `\bpf\b`, `epf`, `provident`
 - gig / second income / upskill: `freelanc`, `\bgig\b`, `side.{0,15}(income|hustle|job)`, `upskill`, `second (income|job)`, `switch.{0,20}job`
 - avoid EMI forever / rent don't buy: `never.{0,30}emi`, `no emi`, `avoid.{0,20}(emi|loan)`, `rent.{0,30}(instead|don'?t buy|vs)`
+
+## Relationships & marriage (arrangedmarriage, RelationshipIndia, tinder subs, IndiaTalksSex, AskIndian*, onexindia/TwoXIndia)
+
+Native-jargon rule first: r/arrangedmarriage writes `\bAM\b`/`\bLM\b`/`rishta`, never "arranged marriage"; childfree users write `CF`; include the abbreviations or the sub undercounts ~5x. Sanity-check bucket counts against sub-membership counts (records must carry `subreddit`).
+
+Headline buckets (multi-label, title+selftext[:600], case-insensitive; exact regexes saved in the docket's buckets_fixed.json):
+
+- am_matchmaking: `(arranged|rishta|biodata|shaadi\.com|jeevansathi|matrimon|prospect|kundli|horoscope|gotra|matchmak|\bAM\b|\bAMs\b)`
+- love_romance: `(love marriage|\bLM\b|in love|fell in love|romance|romantic|proposal|propose|crush|confess(ed|ion)?\b|soulmate)`
+- sex_intimacy: `(\bsex\b|sexual|intimac|virgin|hook[- ]?up|fwb|casual sex|kink|fetish|libido|dead[- ]?bedroom|sexless|physical relation|foreplay|contracepti)`
+- loneliness: `(lonel|alone|no friends|touch[- ]?starved|isolat|companionship|no one to talk|empty (inside|life)|single forever)`
+- settle_marry: `(settle down|settling down|marriage age|right age|ready for marriage|when (should|to) (get )?marr|biological clock|shaadi kab|unmarried)` — note: near-zero in all windows; the "settle" intent surfaces via frames, not this literal language
+- dating_apps: `(tinder|bumble|hinge|dating app|online dating|matches|swipe|profile review|bio review|dating profile|opening line|prompt)`
+- breakup_rejection: `(breakup|break up|broke up|dumped|moving on|heartbreak|ghost(ed|ing)?|rejected|rejection|no matches|zero matches|unmatched|left on read|flaked|stood up|situationship)`
+- family_pressure: `(marriage pressure|parental pressure|family pressure|relatives (ask|pressur)|log kya kahenge|rishta pressure|emotional blackmail|pressure to (get |be )?marr|shaadi pressure|forc(e|ing|ed) (to |me |her |him |my )?marr)` — note: ~0% every window; family coercion on Reddit India is expressed through AM-process complaints, not "pressure" language
+- caste_religion: `(caste|intercaste|inter-caste|interfaith|inter-faith|religion|religious|conversion|dharm|community (barrier|issue))`
+- money_dowry: `(dowry|dahej|salary|income|package|earning|\bmoney\b|wealth|property|assets|financial|net worth|rich|poor)`
+- divorce_law: `(divorce|498a|alimony|maintenance|custody|mutual consent|separation|khula|restitution)`
+- infidelity: `(cheat(ed|ing)?|affair|infidelity|trust issue|lied to me|caught (him|her|my)|snooping)`
+- inlaws: `(in[- ]?laws|mother[- ]?in[- ]?law|father[- ]?in[- ]?law|saas|sasural|joint family|staying with (his|her|my) (parents|family))`
+- career_mobility: `(career|job (change|offer|transfer)|relocat|moving abroad|move abroad|nri|long[- ]?distance|\bldr\b|work[- ]?life)`
+- appearance: `(height|complexion|fair|dark skin|colour|color|fat|overweight|bald|looks|appearance|gym|physical attraction|ugly)`
+- mental_health: `(depress|anxiety|therap|mental health|suicid|trauma|burnout|panic attack|counsell)`
+- gender_war: `(incel|red[- ]?pill|black[- ]?pill|hypergamy|simp|alpha (male|female)|feminism|feminist|misogyn|gold[- ]?digger|80/20|atlas|passport bro|tradwife|wife material|husband material)`
+- live_in: `(live[- ]?in|cohabit)` · childfree: `(childfree|child[- ]?free|no kids|don'?t want (kids|children)|childless|vasectomy|tubectomy|antinatal)`
+
+Intent-frame layer (answers "what are they seeking", domain-portable): personal_ad `(\[?[MF]4[MF]\]?|looking for (a )?(girl|boy|partner|woman|man|bride|groom)|boy looking|girl looking|\b\d{2}\s?[MF]\b)`; decision_anxiety `(should i|am i (ready|wrong|right|too old|too late|overreacting)|is it (okay|ok|wrong|right|too late|normal|worth)|worth it|afraid of marriage|scared of (marriage|commitment)|commitment phob|ready for (marriage|commitment))`; complaint_rant `(why (are|is|do|does|don'?t)|hate|fed up|tired of|everything wrong|sucks|worst|rant|vent|frustrat|enough of|done with)`; advice_howto `(how (do|to|can|did)|tips|advice|help me|need (advice|help)|suggest|what should i do|please (help|tell))`; experience_story `(my (marriage|wife|husband|girlfriend|boyfriend|partner|parents|in[- ]?laws|ex|fianc)|i (got|am|just) married|after \d+ years of (marriage|relationship)|our (marriage|relationship)|newly married|met my)`; looking_future `(looking (forward|for)|manifesting|future (wife|husband|partner|relationship)|dream (wedding|partner|wife)|when will i|will i (ever|find|marry))`.
+
+Within-AM sub-clusters (run on r/arrangedmarriage posts only, by sub membership): kundli_horoscope `(kundli|horoscope|manglik|pandit|astrolog)` (died 2022→2024); salary_finance `(salary|income|package|ctc|earn|financial)`; past_history `(past|ex[- ]?(boyfriend|girlfriend)|\bex\b|affair|body count|relationship history)`; looks `(height|fair|complexion|looks|appearance|gym|weight|bald)`; nri_abroad `(nri|abroad|foreign|usa|canada|gulf)`; love_vs_am `(love marriage|\bLM\b|love[- ]arranged|fell in love|in love)`; dowry `(dowry|dahej)`; age_clock `(30\+|\b32\b|\b34\b|\b36\b|\b38\b|\b40\b|biological|too late|settle)`; process_meta `(process|market|matches|prospects|criteria|red flag|green flag|what matters|reject|rejection)`; women_work_career `(career|working|job|earning|ambition|quit)`; sex_intimacy `(\bsex\b|intimacy|physical|virgin)`; inlaws_after `(in[- ]?laws|saas|sasural|joint family|separate house|stay with)`.

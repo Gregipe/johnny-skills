@@ -535,6 +535,10 @@ Plain `ssh root@46.224.132.99 '...'` does **not** trigger the raw-IP flag. So in
 - Do housekeeping `rm` of `/tmp` files in a separate step, or skip it (ephemeral anyway — a
   blocked `/tmp` cleanup is harmless).
 
+### Approval timeout on server ops → hand Greg one command block
+
+An interactive deploy command (`scp` to the raw IP, `systemctl enable/restart`, tunnel config edits) can sit in approval until it times out — the command then never ran. Do NOT retry or rephrase it (silence is not consent). Stage every file locally first (write_file, then copy into a clean dir like `~/<project>/`), then hand Greg ONE ordered, copy-paste block — scp lines, heredoc config writes (quoted `<<'EOF'` so secrets stay literal), systemctl steps, tunnel `route dns` + restart — with the expected output of each step noted. Greg runs it from his own shell; any secret he pasted goes into the block, not into files you create. Resume by testing the deployed endpoint yourself once he confirms.
+
 ### Git push timeout → SCP fallback
 
 When `git push origin main` times out (credential helper stall, network issue), bypass it by SCP-ing the changed files directly and committing on the server:

@@ -1,6 +1,6 @@
 ---
 name: whatsapp-gateway-ops
-description: "Use when sending WhatsApp messages or transcribing voice notes."
+description: "Use when WhatsApp sends fail or the bridge stops answering."
 version: 1.0.0
 author: Johnny
 license: MIT
@@ -18,14 +18,88 @@ metadata:
   his own number
 - Verifying or troubleshooting the Baileys bridge (send failures, session, port discovery)
 
+## When Johnny stops responding (bridge goes quiet)
+
+Fast path before any deep dive:
+
+- **`/health` \"connected\" is stale state — never the verdict.** A zombie socket (TCP
+  ESTABLISHED, app-level dead) still reports connected. Judge by `bridge.log` activity instead:
+  tail it and compare its mtime with `date`.
+- **`"timed out waiting for message"` = keepalive ping unanswered.** It fires periodically and
+  usually self-heals; a trailing one followed by 10+ min of total log silence means the socket
+  stalled into a zombie and inbound is dead until a restart.
+- **Use the /send discriminator to split inbound vs outbound.** POST a test message to the
+  self-chat LID; bridge `success:true` only proves handoff to the socket — only Greg seeing it on
+  his phone proves delivery. It arrived → inbound problem (matcher). It didn't → sick session.
+- **A Meta 500 retry wall (`"statusCode":500` every ~10 min, name `regular`/`regular_low`) means
+  the session is poisoned** — Meta keeps re-requesting the retry, so it survives every restart.
+  Restarts will NOT fix it; the fix is deleting the session and re-pairing.
+- **Accepted messages leave NO line in bridge.log** — only rejected/ignored ones are logged, so
+  silence never proves a test message didn't arrive. To see the self-chat matcher's decisions,
+  restart the service with `WHATSAPP_DEBUG=1` (`systemctl set-environment WHATSAPP_DEBUG=1`) and
+  read the `self_chat_check` debug events.
+- **Restart/kill of the gateway or bridge is guard-blocked inside agent sessions, even over ssh**
+  — hand Greg the exact command instead. A watchdog therefore must be a plain systemd timer +
+  root shell script on the server (outside Hermes); an agent cron job cannot restart the service
+  and its heredoc scripts get blocked.
+
+Full server-side diagnostic ladder, log-signal table, and the verified re-pair runbook:
+`references/bridge-debugging.md` (QR watcher script: `scripts/pair_qr_watch.py`).
+
 ## Architecture
 
+- Bridge log on the Hetzner server lives at
+  `/root/.hermes/profiles/johnny/whatsapp/bridge.log` (NOT `logs/bridge.log`); the bridge's
+  stdout/stderr IS this file, so pairing QR payloads also land here.
 - The WhatsApp platform is a Baileys bridge linked to Greg's OWN WhatsApp account, running in
   `--mode self-chat`: inbound = Greg's "Message Yourself" thread only.
 - Find the live process and its port: `ps aux | grep bridge.js` — shows `--port` (default 3000)
   and `--session` (profile-scoped, e.g. ~/.hermes/profiles/johnny/whatsapp/session).
 - REST API on localhost:<port>: POST `/send` {chatId, message, replyTo?, mentions?},
   `/send-media` {chatId, filePath, mediaType?}, `/edit`, `/typing`, `/read`.
+
+## Self-chat matcher rejects Greg's messages (silent — everything looks up)
+
+Observed failure: Greg's messages start arriving under a self-chat thread whose LID the
+matcher does not recognise (`self_chat_check matched:false` + `self_chat_mismatch`, chatId ==
+senderId == the new `…@lid`). Gateway runs, `/health` says connected, queue empty, zero
+inbound lines in gateway.log: Johnny is "down" while everything looks healthy. Signals:
+(1) `matched:true` events stop and `matched:false` events start; (2) a new
+`session-<newLid>_<dev>.json` appears in the session dir (the bridge exchanged keys with a
+new device identity — its mtime dates the flip); (3) creds.json `me.lid` may be unchanged.
+Fix = re-pair the session. Do NOT trust a mechanism story: a fresh pairing returns the SAME
+base LID with a new device suffix (`:94` → `:97`), yet re-pairing has empirically restored
+matching — so after pairing, VERIFY where Greg's messages land (watch `ignored`/queued
+events, or read `/messages` on a temporarily-owned bridge) before declaring victory.
+
+Do NOT "harden" the matcher with `chatId === senderId` alone: in a 1:1 DM the chatId IS the
+stranger's JID, so that predicate accepts every stranger DM. Any hardening must additionally
+prove the sender is a device of the account (device list / fromMe). Not applied upstream.
+
+The same "500 wall" table row also has a missing-key variant: `failed to find key "AAAAA…" to
+decode mutation` + `blocked on missing key from v…, parking after 2 attempts` = the session's
+key store lacks an app-state-sync-key Meta references (session dir's newest
+`app-state-sync-key-*` file is weeks old). Doesn't block live messaging, but chronic; re-pair
+clears it along with the matcher mismatch.
+
+## Re-pairing the bridge
+
+- **Deleting the session dir + restarting the gateway does NOT produce a QR** on current
+  code: the adapter reports "not paired" and PARKS the platform (gateway DEGRADED, no bridge
+  spawned). Pair via `hermes whatsapp` (interactive TTY wizard), the dashboard, or by running
+  the bridge directly (reference runbook).
+- **Session path trap:** the adapter resolves `get_hermes_dir("platforms/whatsapp/session",
+  "whatsapp/session")` — the legacy `whatsapp/session` path wins only while it HAS content;
+  moving it aside flips resolution to `platforms/whatsapp/session` and the gateway reports
+  "not paired" there. The `hermes whatsapp` wizard pairs into the LEGACY path. Read which
+  path the gateway error names before acting; keep the session in one place.
+- **Pair-only creds race:** `bridge.js --pair-only` exits ~2s after `open` and can leave
+  `creds.json` 0 bytes (async save never lands) even though Meta registered the device.
+  After ANY pairing, `stat -c %s …/creds.json` and parse it BEFORE restarting the gateway; a
+  0-byte file means scan again. Running the bridge in SERVER mode (stays alive) guarantees
+  the flush.
+- Full verified runbook + QR-to-Greg's-screen technique:
+  `references/bridge-debugging.md` and `scripts/pair_qr_watch.py`.
 
 ## Sending to an external contact
 

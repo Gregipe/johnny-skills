@@ -55,13 +55,22 @@ Profile homes live at `~/.hermes/profiles/<name>/`; the default profile lives at
   text only, so image payloads were dropped before reaching any model. Diagnosis:
   `hermes config show` → "Auxiliary Models (overrides)" section names the vision
   model/provider. Fix: `hermes config set` the vision override to a vision-capable
-  model — MiniMax's global API serves newer models under the SAME key (`GET
-  https://api.minimax.io/v1/models` lists M3.1-Flash / M3 / M2.7; M3 is natively
-  multimodal), so the swap is a model-name change only, no API/key changes. Probe
-  image support empirically before and after switching: POST a
+  model — MiniMax's global API serves newer models under the SAME key. MiniMax-M2.5
+  was retired by the provider while still listed; the swap target is MiniMax-M3
+  (natively multimodal; verify serving with a text probe + red-pixel image probe).
+  **The same auxiliary block exists in EVERY profile** — after swapping the active
+  profile, sweep the rest:
+  `grep -rn "<dead-model>" ~/.hermes/config.yaml ~/.hermes/profiles/*/config.yaml`
+  and swap each slot (full set per profile: vision, web_extract, compression,
+  skills_hub, approval, mcp, title_generation, curator, session_search, plus
+  providers.minimax.model).
+  Probe image support empirically before and after switching: POST a
   `data:image/...;base64` URL in a chat-completions message and confirm the model
   describes the image. Fallback while broken: a subagent with tesseract OCR + web
   verification (slow, but accurate).
+- **Model list != serving list.** `/v1/models` still listed MiniMax-M2.5 while it
+  404'd on every completion (provider retired it). Never trust the list — probe a
+  real completion on the candidate model before switching config to it.
 - **Nested YAML keys.** `grep '^model:'` / `grep '^(model|provider):'` return only
   the key line. Always add `-A<n>` to capture the indented value.
 - **search_files can false-zero.** Content searches using alternation (`a|b`) or
@@ -82,6 +91,40 @@ Profile homes live at `~/.hermes/profiles/<name>/`; the default profile lives at
   `hermes --profile <name> config set ...` for other profiles. A multi-file patch
   is refused **atomically** — the non-config hunks in the same patch (e.g. a
   SKILL.md edit) do NOT apply either, so redo them as a separate call.
+- **Bare `hermes config set` targets the ACTIVE profile, not the default.**
+  Without `--profile`, the CLI rewrites the active profile's config even when you
+  mean `~/.hermes/config.yaml` — it prints success and the default file stays
+  untouched. Use `hermes --profile default config set ...` for the default
+  profile, and grep the target file afterward to confirm it changed.
+
+## Server session DB (reading past conversations on the VPS)
+
+Server-side sessions (WhatsApp/gateway/cron) live in sqlite at
+`/root/.hermes/profiles/johnny/state.db` (tables `sessions`, `messages`).
+Long-lived analysis artifacts are consolidated in `/root/johnny-kb/thesis/`
+(e.g. `portfolio-swp-analysis-2026-11.md`) — read those FIRST, they're the
+curated versions. For raw history, the server's sqlite is old: no
+`unixepoch` modifier and no `strict` — `datetime(timestamp,'unixepoch')`
+fails with "no such column"; `timestamp` is a float unix epoch, use it raw.
+Role must be double-quoted inside the single-quoted ssh heredoc.
+
+```bash
+ssh root@46.224.132.99 'cat > /tmp/q.py << "EOF"
+import sqlite3
+db = sqlite3.connect("file:/root/.hermes/profiles/johnny/state.db?mode=ro", uri=True)
+cur = db.cursor()
+for r in cur.execute("SELECT id, role, substr(content,1,200) FROM messages WHERE session_id=? AND content LIKE \"%SWP%\" ORDER BY id", ("<sid>",)):
+    print(r[0], r[1], "|", r[2])
+EOF
+python3 /tmp/q.py'
+```
+
+- Find candidate sessions first:
+  `SELECT DISTINCT session_id FROM messages WHERE content LIKE "%keyword%"`.
+  Then summarize each: message count, first user message, timestamp range.
+- The live WhatsApp DM thread is `20261017_124034_9b6d5364` (~2,200 msgs).
+- Mac-side history prefers the `session_search` tool (FTS5) — use this ssh
+  recipe only for server-side sessions or when session_search comes up empty.
 
 ## Verification
 

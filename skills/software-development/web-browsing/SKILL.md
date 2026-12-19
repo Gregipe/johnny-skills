@@ -109,6 +109,23 @@ Returns composite strings you can scan for — more efficient than manual substr
 - Don't rely on `browser_snapshot` alone to confirm SPA navigation — always cross-check with `browser_console` and DOM inspection via `innerHTML`.
 - Don't rely on `browser_vision` alone for page content — it may fail silently in local/stealth mode (timeout). Use DOM inspection as the primary content verification method, and vision as a supplement for spatial layout.
 
+## SPA JSON API Discovery
+
+When a site is JS-rendered (web_extract returns a nav shell, sitemap.xml 301s to the homepage), don't scrape the DOM for structured data — find the JSON API behind the SPA and curl it directly:
+
+1. In the browser, list script srcs:
+   `Array.from(document.querySelectorAll('script[src]')).map(s=>s.src)`
+   — look for `api.js`, `main.js`, `_next/static` chunks.
+2. Fetch the JS bundle and grep for the API base: `window.API_BASE = '...'`,
+   `baseURL`, `/wp-json/`, `/api/v1/`, axios/fetch configs.
+3. curl the discovered endpoints. WordPress sites expose
+   `/wp-json/<plugin>/v1/<resource>` (e.g. the Listar theme's
+   `location/tree`); URL filters like `?location=472` are usually term_ids
+   resolvable from the tree/list endpoint.
+
+One JSON call returns the whole dataset and makes opaque page URLs
+resolvable — beats DOM scraping for SPA catalog/property sites.
+
 ## Bot Detection — Which Sites Block Scraping
 
 **High block rate (CAPTCHA / 403 / empty response):**
@@ -116,7 +133,17 @@ Returns composite strings you can scan for — more efficient than manual substr
 - MakeMyTrip → HTTP2 protocol error or empty
 - EaseMyTrip → 502
 - Ixigo → "too many requests"
+- Booking.com → curl gets HTTP 202 challenge; automation browser gets a *soft* block: shell renders but query/date params are silently dropped ("0 properties" + today's dates)
+- Agoda → blank page in automation browser
+- Trip.com → 502
+- Hotels.com → 429
 - Most flight booking sites → JavaScript-rendered, need real browser sessions
+
+A shell that renders with your search terms/dates missing from the text is a
+soft block, not a genuine zero result — don't retry the same route. For hotel
+rate/rating lookups at scale, switch to the search-snippet fallback in
+community-research `references/snippet-rating-rate-extraction.md` (indicative
+rates, not date-specific quotes).
 
 **Usually works:**
 - Google Flights → works with `browser_navigate` + form interaction

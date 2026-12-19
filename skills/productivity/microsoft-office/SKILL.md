@@ -18,7 +18,7 @@ Create, read, edit, and template Word (`.docx`), PowerPoint (`.pptx`), and
 Excel (`.xlsx`, `.csv`) files offline with small Python CLIs built on
 python-docx, python-pptx, and openpyxl. Office itself is never needed. It does
 not open legacy binary formats (`.doc`, `.ppt`, `.xls`) and does not render
-pages without LibreOffice.
+pages without LibreOffice (design-first HTML→PDF route below for styled documents).
 
 ## When to Use
 
@@ -134,6 +134,21 @@ the host are substituted, so render-check decks before shipping. There is no
 pure-Python path to PDF for any of these formats: if `soffice` is missing, say
 so rather than approximating. For other sheets use
 `xlsx_to_csv.py --sheet NAME`.
+
+## Design-first PDFs from HTML
+
+For styled one-off documents (advisories, reports, letters) where layout control matters more than editability, skip soffice: author HTML with print CSS (`@page { size: A4; margin: … }`, tables/boxes with `page-break-inside: avoid`, headings with `page-break-after: avoid`), then render with the browser harness:
+
+1. `write_file` the HTML to scratch.
+2. browser_exec → `new_tab("file://…")`, `wait_for_load()`, then `cdp('Page.printToPDF', printBackground=True, preferCSSPageSize=True, displayHeaderFooter=False)` and write `base64.b64decode(r['data'])` to the output path inside the same call.
+3. Verify: page count + text via PyMuPDF (`fitz`) from any interpreter that has it (on Greg's Mac: `/Users/greg/ara/venv/bin/python3` has fitz; system python and the Hermes kernel do not), then rasterize pages (`doc[i].get_pixmap(dpi=110)`) and vision_analyze page 1 plus any page with a big table.
+
+Pitfalls:
+
+- The harness browser's own PDF-viewer screenshots come back black/placeholder — do not verify a printed PDF by loading it back into the browser; use PyMuPDF renders.
+- No poppler on this Mac (`pdftoppm` absent) and `sips` renders page 1 only.
+- PyMuPDF `get_text()` inserts line breaks mid-word; normalize whitespace before substring-matching section titles.
+- Advisory documents about a third party: separate binding contract terms from researched complaints with labelled boxes (e.g. WATCH/RISK flags, a red "contract-vs-reputation" callout) so readers can tell evidence from entitlement at a glance.
 
 ## Pitfalls
 

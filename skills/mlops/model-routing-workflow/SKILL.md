@@ -20,10 +20,10 @@ Gregory's orchestration pattern: one main model with specialized sub-agent deleg
 | **Mid-tier coding** | deepseek-v4-pro | deepseek | $0.66 / $1.98 off-peak (×2 peak) | Good middle ground |
 | **ARA agent_chat (ALL requests)** | deepseek-v4-pro | deepseek | $0.66 / $1.98 off-peak (×2 peak) | **Default: always Pro.** See "Architecture History" section below for why. This is a *correctness-first* policy — a wrong route to Flash costs a silently dropped action; a wrong route to Pro costs $0.02–0.05. Flash was removed from the agent loop path entirely after cumulative fixes showed the correction cascade (enforcer re-call + phantom-update correctors) spent 2-3 extra Pro calls anyway, offsetting any cost savings. |
 | **Utility coding** (snippets, fixes) | qwen2.5-coder-7b-instruct-mlx | lm-studio (local) | Free (local) | Optional/legacy — not part of the cloud pool. LM Studio at http://127.0.0.1:1234/v1 |
-| **Default delegation** | glm-5.3 | zai | $1.4 / $4.4 | Set in config.yaml — delegate_task routes here. reasoning_effort=high, 32K ctx, 50 iters, 30-min timeout |
-| **TA (Technical Advisor) scope review** | glm-5.3 (high reasoning) | zai (Z.AI) | $1.4 / $4.4 | `/tmp/ta_direct.py` — calls ZAI API directly with `thinking: {type: "enabled", budget_tokens: 4096}`. Switched from deepseek-v4-flash in June 2026 for stronger reasoning. API key (`GLM_API_KEY`) lives in `~/.hermes/profiles/johnny/.env`, NOT in ARA's `.env`. |
+| **Default delegation** | deepseek-v4-pro | deepseek | $0.66 / $1.98 off-peak (×2 peak) | Set in config.yaml — delegate_task routes here. Switched from glm-5.3/zai Dec 2026: ZAI balance exhausted (HTTP 429 "Insufficient balance"), all fan-outs failed at dispatch |
+| **TA (Technical Advisor) scope review** | deepseek-v4-pro (profile) | deepseek | $0.66 / $1.98 off-peak (×2 peak) | Profile switched from glm-5.3 Dec 2026 (ZAI exhausted). `/tmp/ta_direct.py` still calls ZAI directly with `thinking: {type: "enabled", budget_tokens: 4096}` — broken until recharge. API key (`GLM_API_KEY`) lives in `~/.hermes/profiles/johnny/.env`, NOT in ARA's `.env`. |
 
-**Reasoning effort:** DeepSeek's API accepts `low`/`high`/`max`; Hermes's `xhigh` maps to max. Johnny's profile sets `agent.reasoning_effort: xhigh` (max reasoning); the provider default is `high`, so if that config key is dropped the model silently runs a tier weaker. Delegation (glm-5.3) runs `reasoning_effort: high`.
+**Reasoning effort:** DeepSeek's API accepts `low`/`high`/`max`; Hermes's `xhigh` maps to max. Johnny's profile sets `agent.reasoning_effort: xhigh` (max reasoning); the provider default is `high`, so if that config key is dropped the model silently runs a tier weaker. Delegation (deepseek-v4-pro) runs `reasoning_effort: high`. GLM-5.3/zai is now out of the loop entirely: technical-advisor profile + delegation both moved to deepseek-v4-pro Dec 2026 (ZAI balance exhausted). Only `/tmp/ta_direct.py` still calls ZAI directly — broken until ZAI is recharged.
 
 ## Current Profile Map (verified Sep 2026)
 
@@ -32,12 +32,23 @@ Gregory's orchestration pattern: one main model with specialized sub-agent deleg
 | johnny (active) | Chief of Staff | deepseek-v4-pro / deepseek |
 | morpheus | Deep research | deepseek-v4-pro / deepseek |
 | architect | Planning & architecture | claude-opus-4-8 / anthropic |
-| technical-advisor | TA scope review | glm-5.3 / zai |
+| technical-advisor | TA scope review | deepseek-v4-pro / deepseek (switched from glm-5.3/zai Dec 2026 — ZAI balance exhausted) |
 | cipher | Spare | deepseek-v4-pro / deepseek |
 
 Cloud model pool is final (Sep 2026): DeepSeek V4 Pro, Claude Opus 4.8, GLM-5.3 only. No Gemini/GPT keys — don't re-litigate. Local Qwen via LM Studio remains configured but is optional/legacy.
 
 Open-weight competitor landscape (AA Intelligence Index v5 scores + pricing): `references/open-weight-competitor-landscape.md`.
+
+## Local Qwen4-35B-A3B on Greg's Mac (Dec 2026)
+
+- **Serving**: llama-server (llama.cpp 1.1.1) at `http://127.0.0.1:8080/v1`, model alias `qwen4-35b-a3b`. Start: `/Users/greg/.local/bin/qwen4-serve` (64K ctx, `-c 65536` is mandatory — GGUF metadata defaults to 1M ctx which blows the KV cache); stop: `pkill -f llama-server`.
+- **Weights**: `~/llm-models/qwen4-ud-iq4-xs/` — Unsloth UD-IQ4_XS 2-part split GGUF (20.5G + 11.5G Engram table, 32GB file, ~22GB resident, ~32 tok/s on M5 32GB). Split GGUFs load natively, no merge.
+- **Ollama CANNOT serve Qwen4 on 32GB**: preflight requires full file size as RAM (33.4GiB needed, 29.8GiB physical). Registry default tag is nvfp4. Don't retry; the llama-server path is the fix.
+- **HF downloads flake from this network**: single-connection curl resets ~10GB in; hf-cli xet stalls at 0B/s (hf-mirror too). aria2c `-x 8 -s 8 -k 4M` works (~20MB/s aggregate, self-resuming). `brew install aria2`.
+- **`qwen4` profile**: clone of johnny (channels stripped), custom provider → llama-server, `model.context_length 65536`, key `ollama` in profile .env.
+- **LM Studio UI copy**: `~/.lmstudio/models/greg/Qwen4-35B-A3B-UD-IQ4_XS/*.gguf` — BOTH split parts MUST sit in ONE directory (LM Studio 0.4.12 then indexes the pair as a single model `qwen4-35b-a3b-ud`; one-part-per-dir makes each card fail: part 2 → "illegal split file idx", part 1 → looks for sibling in its own dir). Files are HARDLINKS to `~/llm-models/` (zero extra disk). Loading hits LM Studio's guardrail (`~/.lmstudio/settings.json` `modelLoadingGuardrails.mode=high`): preflight estimates 31.51GB → refuses on the 32GB Mac; loosen guardrail in the app UI (app overwrites settings.json on quit — never edit from outside). NEVER load in LM Studio while llama-server holds the model (~22GB resident) — same files, both at once would freeze the machine. The 14B Qwen2.5-Coder MLX was deleted Dec 2026.
+- **johnny's TUI model picker can offer Qwen4** via `providers.qwen4-local` (type openai, `http://127.0.0.1:8080/v1`, model `qwen4-35b-a3b`, key `ollama`) added Dec 2026 with `hermes --profile johnny config set providers.qwen4-local.*`. Pickers read the disk config per open — no gateway restart; reopen the picker to refresh. A model switch defers to the NEXT session (prompt-cache invariant). BLOCKED until `hermes gateway migrate --multiplex` (Greg-only; restarts live gateway). ALL non-johnny profiles were parked behind johnny's standalone gateway — pre-existing, affects cipher too. A cloned profile needs its `gateway:` section removed (`hermes --profile X config unset gateway`) — architect/morpheus have none.
+- **Qwen4 thinking**: levels false/low/medium/high/xhigh/max, default high — reason for the ~10s first-token latency on longer prompts.
 
 ## How to Route Tasks
 
@@ -180,13 +191,13 @@ The delegation config determines which model `delegate_task` uses. This is CACHE
 **Before using delegate_task in a session, verify:**
 ```bash
 hermes config show | grep -A3 delegation
-# Should show: model: glm-5.3, provider: zai
+# Should show: model: deepseek-v4-pro, provider: deepseek
 ```
 
 If it shows a different model (e.g., `qwen/qwen2.5-coder-14b`), change it **via `hermes config set` — never `patch`/`write_file` the YAML directly. Hermes refuses direct edits to `~/.hermes/**/config.yaml` ("Agent cannot modify security-sensitive configuration"); the sanctioned path is the `hermes config` CLI, which works for any profile via `hermes --profile <name> config set <dotted.path> <value>`.**
 ```bash
-hermes config set delegation.model glm-5.3
-hermes config set delegation.provider zai
+hermes config set delegation.model deepseek-v4-pro
+hermes config set delegation.provider deepseek
 ```
 Then RESTART the Hermes session for the change to take effect.
 
@@ -252,7 +263,7 @@ GLM-5.3 is available via ZAI (Z.AI / Zhipu AI) at `https://api.z.ai/api/paas/v4`
 
 - If Claude is rate-limited (Anthropic 429): fall back to doing the planning myself or try again after delay
 - If DeepSeek V4 Pro is unavailable: route research to GLM-5.3 and flag to Gregory
-- If GLM-5.3 (ZAI) is unavailable: run delegation on DeepSeek V4 Pro and flag to Gregory
+- If DeepSeek delegation fails: fall back to GLM-5.3/zai only after ZAI is recharged (balance exhausted Dec 2026), else local Qwen — and flag to Gregory
 - If LM Studio is down: skip it — local Qwen is optional/legacy, not part of the cloud pool
 
 ## Product-Building Model Suitability
