@@ -33,6 +33,29 @@ wants the planner edited/verified.
   session @session:johnny/20261017_124034_9b6d5364 (messages ~4811–5150; imported into the
   local DB Dec 2026, so the link resolves on the Mac).
 
+### Plan of record — Dec 2026 update: full de-equitization (supersedes the Nov target shape)
+
+- Greg's direction (19–21 Dec 2026): exit the ENTIRE ₹1.16 Cr direct-equity book (42
+  positions) into a Stability Ladder — arbitrage / gold ETF (GoldBeES) / REITs / equity
+  savings — phased for tax: Phase 0 = 11 sells Dec 2026 (~₹46L, net +₹1.05L, zero tax);
+  FY28 tranches Apr/Jul/Oct 2027 (~₹32L / ~₹23L / ~₹15L, total tax ≈ ₹2.77L, exemption
+  consumed in T1). End-state: 36% equity (PPFCF ₹44.8L + Quant ₹45.1L) / 64% stable
+  (Arb ~₹96L, Gold ~₹26L, REITs ~₹20L, ESF ~₹15L). Ladder default split 48/22/17/13,
+  editable by Greg in-page.
+- Income-only SWP rule (Dec 2026): register 3 SWPs Jan 2027 sized on TODAY's corpus
+  (Arb ₹22.8K + PP ₹22.4K + Quant ₹18.8K ≈ ₹64K/mo) and revise the arb leg after each
+  tranche (Feb ₹35.1K → May ₹43.7K → Aug ₹49.8K → Nov ₹53.8K); corpus never erodes.
+- New page: `/Users/greg/Personal/family-swp-command-center.html` — 2 tabs: Tab 1 iframes
+  the planner; Tab 2 = action calendar (every sell/deploy/SWP revision, Dec 2026 → Oct 2027;
+  checkboxes persist via localStorage) + additional-capital slider with 4 presets incl.
+  editable Stability Ladder. Served on local + VPS dashboards; the iframe src is RELATIVE,
+  so `family-swp-command-center.html` and `family-swp-planner.html` must ship together.
+- Gold: no new SGB tranches since Feb 2024, and secondary-market SGB buyers lost the
+  maturity capital-gains exemption from FY27 → gold exposure defaults to GoldBeES ETF
+  (12.5% LTCG). Debt/bond funds stay off the table (slab-taxed since Apr 2023).
+- REITs: Brookfield (~7.2% yield) / Embassy / Nexus / Mindspace, split 41/23/20/16;
+  quarterly payouts reinvested into arbitrage.
+
 ## The planner page
 
 - File: `/Users/greg/Personal/family-swp-planner.html` — single self-contained HTML, no
@@ -69,3 +92,17 @@ wants the planner edited/verified.
   4% yield. Show this side-by-side before he commits to a dividend build.
 - FIFO works in his favour: oldest lots (Mar 2025) redeem first, so redemptions stay in
   LTCG territory for years.
+
+## Portfolio review & rebalance reports
+
+- Portfolio reviews are always full REBALANCE documents, never sell-only: three movements —
+  Exit (positions to cut: XIRR + sale P&L + one-line why), Hold (each with a concrete watch
+  trigger that demotes it to Exit if fired), and Buy (the deployment side: freed capital into
+  the 3 funds by preset split, PLUS a re-entry watchlist where every name carries the exact
+  repair condition that makes it a buy again). A report with no buy side is incomplete
+  framing, not a smaller scope.
+- Buy-side default while consolidating: no new direct-equity buys — the buy list is the
+  funds; new entries only when a watchlist thesis repairs or a sector shift is evident.
+- Standing review doc: `/Users/greg/Personal/zerodha/portfolio-rebalance-2026-12-19.html`
+  (11 exits / 6 holds / re-entry watchlist). The 1st-of-month automated review, its standing
+  lists, and its decision-brief format live in the `monthly-portfolio-review` skill.

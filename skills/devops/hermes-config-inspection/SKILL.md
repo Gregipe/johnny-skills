@@ -96,6 +96,11 @@ Profile homes live at `~/.hermes/profiles/<name>/`; the default profile lives at
   mean `~/.hermes/config.yaml` — it prints success and the default file stays
   untouched. Use `hermes --profile default config set ...` for the default
   profile, and grep the target file afterward to confirm it changed.
+- **The johnny profile dir is a git repo for skills only** (`.gitignore` tracks nothing but
+  `skills/**`). To publish new/edited skills run `~/bin/skills-sync.sh` — but it starts with
+  `git pull --rebase`, which aborts on 'cannot pull with rebase: You have unstaged changes'
+  when the new skills are uncommitted. Commit first (`git add -A && git commit`), THEN run
+  the script; the server picks changes up on its own hourly pull.
 
 ## Server session DB (reading past conversations on the VPS)
 

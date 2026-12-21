@@ -103,14 +103,36 @@ Check state with `hermes mcp list` (there is no `hermes mcp status` command).
 
 ## Headless OAuth re-login (server host, Greg remote)
 
-1. Start `hermes mcp login <name> --flow browser` with background=true + pty=true.
-2. Poll output (process_manage poll) for the authorize URL; send it to Greg to open on his own device.
+0. Prefer device flow: `hermes mcp login <name> --flow device` — Greg types a short code on a
+verification page, no paste-back round trip. BUT the provider must advertise RFC 8628 device
+authorization; kite's does not (`Authentication failed: Server does not advertise device
+authorization; use --flow browser`). Probe device flow first, fall back to browser paste-back.
+1. Do the paste-back via the dedicated `hermes mcp login <name>` (browser flow), NOT via
+`mcp add`: the add command's OAuth wait races its connect_timeout and a human round trip loses
+(connect times out, the CLI falls through to 'Save config anyway?'), while login waits at the
+paste prompt for the full oauth.timeout.
+2. Start it with background=true + pty=true; poll output (process_manage poll) for the authorize
+URL. On Greg's Mac, launch his browser directly with terminal `open "<url>"` instead of sending
+him the URL to copy — long URLs wrapped in chat pick up spaces when copied and break the flow.
+He just authorizes and sends back the redirect URL.
 3. The redirect_uri is a localhost callback — on Greg's device the redirect lands on an error page;
-the `?code=...&state=...` is in the browser address bar. Have him paste the FULL redirect URL back.
+the `?code=...&state=...` is in the browser address bar. Have him paste the FULL redirect URL back
+(spaces/line breaks in the paste are fine — strip them before submit).
 4. Submit it to the waiting login prompt (process_manage submit), then verify with `hermes mcp test <name>`.
 5. If the submit returns 'already exited', the flow timed out — the pasted code is dead (state
 and PKCE are bound to that flow instance). Restart the login and send Greg the FRESH URL;
 his browser session persists, so re-approval is usually one tap and no new OTP.
+6. A late paste can land on the WRONG prompt: an `mcp add` whose connect timed out first falls
+through to 'Save config anyway? [y/N]' — a URL submitted then is read as the y/N answer
+(No), the config is NOT saved, and the single-use code is burned. Never resubmit that URL:
+restart `mcp login` for a fresh authorize URL. The line 'Got authorization code from paste —
+completing flow' is not proof the config saved — verify with `hermes mcp list` and
+`hermes mcp test <name>`.
+7. `mcp login` fails with "Server '<name>' has no URL — not an OAuth-capable server" when a
+previous failed add left a STUB config entry (timeout keys but no url/auth). Fix by patching
+the `mcp_servers.<name>` block in the profile's config.yaml to a full working shape —
+url, auth: oauth, enabled: true, connect_timeout, oauth:{flow,timeout} — mirroring another
+working server's entry, then re-run login.
 
 ## Indian MCP landscape (researched Oct 2026, all verified with source URLs)
 
@@ -132,7 +154,12 @@ None found: CRED, BharatPe, Jupiter, Niyo, Nium, Lendingkart, IRCTC, DigiLocker,
   Auth is MCP-spec OAuth at the TRANSPORT level (unauthenticated POST → 401), so add with
   `--auth oauth`; the server's own `login` tool is for self-hosted Kite Connect keys, not this.
 - Add: `hermes mcp add kite --url https://mcp.kite.trade/mcp --auth oauth --connect-timeout 180`.
-  FIRST set `mcp_servers.kite.oauth.timeout 900` (Kite login = credentials + TOTP, slow).
+  FIRST set `mcp_servers.kite.oauth.timeout 900` (Kite login = credentials + TOTP, slow) — and
+  do it on EVERY profile that will run kite, including the server profile
+  (`ssh … hermes --profile johnny config set` before the add): on a headless host the
+  paste-back round trip is bounded by connect_timeout, and a human round trip exceeds the
+  default, so without the pre-set window the flow times out and the paste lands on the wrong
+  prompt (see Headless OAuth re-login).
   Interactive prompts in order: overwrite? (appears if you pre-set config keys) → y; auth already
   configured; enable tools → y. The browser opens automatically on the Mac and the flow completes
   via the localhost callback — no paste-back needed locally.

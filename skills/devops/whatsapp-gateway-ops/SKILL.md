@@ -46,6 +46,25 @@ Fast path before any deep dive:
 Full server-side diagnostic ladder, log-signal table, and the verified re-pair runbook:
 `references/bridge-debugging.md` (QR watcher script: `scripts/pair_qr_watch.py`).
 
+## Gateway service down (cron and messaging both dead)
+
+Distinct from a zombie bridge: the whole systemd unit is down, so WhatsApp, Telegram, AND cron
+are silent together. Signals and forensics:
+
+- `hermes cron list` on the server shows jobs with 'Overdue … has not fired; is the scheduler
+  running?' — the cron scheduler dies with the gateway, so overdue jobs are the earliest signal.
+- `systemctl is-active hermes-gateway-johnny` → failed. The crash-loop pattern is visible in
+  `/root/.hermes/profiles/johnny/logs/gateway-exit-diag.log` (start / asyncio.run.returned
+  success:false / exit_nonzero triples every few hours); after enough restarts systemd gives up
+  (Active: failed) and the unit stays failed across reboots until manually restarted.
+- Restart is Greg's action (guard-blocked in agent sessions) — hand him the exact command.
+  After restart cron dispatches catch-up runs for every missed fire.
+- Delivery error 'WhatsApp bridge on port 3000 serves another profile's session' means the
+  bridge process is bound to a different profile than the cron job's deliver target — fix the
+  deliver channel or the bridge binding, never the message content.
+- journalctl for the unit may be rotated (no entries for the failure window) — the exit-diag
+  log is the surviving source of the crash pattern.
+
 ## Architecture
 
 - Bridge log on the Hetzner server lives at
